@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Slab Catalogue</title>
+  <style>
+    :root { --gap: 16px; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 0; background:#f7f7f8; color:#111; }
+    header { position: sticky; top: 0; background: #fff; padding: 16px; border-bottom: 1px solid #e5e7eb; z-index: 10; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 16px; }
+    .controls { display: grid; grid-template-columns: 1fr 180px 140px; gap: var(--gap); }
+    input, select { width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; background: #fff; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--gap); margin-top: 20px; }
+    .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; overflow: hidden; display:flex; flex-direction:column; }
+    .thumb { aspect-ratio: 1 / 1; width: 100%; object-fit: cover; background: #f1f5f9; }
+    .meta { padding: 12px; display: grid; gap: 6px; }
+    .brand { font-weight: 600; font-size: 14px; color: #334155; }
+    .name { font-size: 15px; }
+    .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+    .badge { font-size: 12px; padding: 4px 8px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 999px; color:#334155; }
+    .empty { padding: 40px; text-align: center; color:#6b7280; }
+    @media (max-width: 700px){ .controls { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <div class="controls">
+        <input id="q" type="search" placeholder="Search name or brand…" />
+        <select id="brand"><option value="">All brands</option></select>
+        <select id="thickness"><option value="">All thicknesses</option></select>
+      </div>
+    </div>
+  </header>
+  <main class="container">
+    <div id="grid" class="grid" aria-live="polite"></div>
+    <div id="empty" class="empty" style="display:none;">No slabs match your filters.</div>
+  </main>
+
+<script>
+async function loadData(){
+  const res = await fetch('data.json');
+  const data = await res.json();
+  return data.map(r => ({
+    filename: (r.filename || '').trim(),
+    brand: (r.brand || '').trim(),
+    product_name: (r.product_name || '').trim(),
+    thickness: (r.thickness || '').trim(),
+    stock_count: (r.stock_count === '' || r.stock_count === null) ? '' : Number(r.stock_count)
+  }));
+}
+function uniq(list){ return [...new Set(list)].sort((a,b)=> a.localeCompare(b)); }
+
+function renderGrid(items){
+  const grid = document.getElementById('grid');
+  const empty = document.getElementById('empty');
+  grid.innerHTML = '';
+  if(items.length === 0){ empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  for(const it of items){
+    const card = document.createElement('div');
+    card.className = 'card';
+    const img = document.createElement('img');
+    img.className = 'thumb';
+    img.alt = it.product_name || 'Slab';
+    img.loading = 'lazy';
+    img.src = `images/${it.filename}`;
+    card.appendChild(img);
+    const meta = document.createElement('div'); meta.className = 'meta';
+    const brand = document.createElement('div'); brand.className = 'brand'; brand.textContent = it.brand;
+    const name = document.createElement('div'); name.className = 'name'; name.textContent = it.product_name;
+    const badges = document.createElement('div'); badges.className = 'badges';
+    const b1 = document.createElement('span'); b1.className = 'badge'; b1.textContent = it.thickness || '—';
+    const b2 = document.createElement('span'); b2.className = 'badge';
+    b2.textContent = (it.stock_count || 0) + ' slab' + ((it.stock_count||0) === 1 ? '' : 's');
+    badges.appendChild(b1); badges.appendChild(b2);
+    meta.appendChild(brand); meta.appendChild(name); meta.appendChild(badges);
+    card.appendChild(meta);
+    grid.appendChild(card);
+  }
+}
+
+function applyFilters(all){
+  const q = document.getElementById('q').value.toLowerCase();
+  const brand = document.getElementById('brand').value;
+  const thickness = document.getElementById('thickness').value;
+  const filtered = all.filter(it => {
+    const matchesQ = !q || it.product_name.toLowerCase().includes(q) || it.brand.toLowerCase().includes(q);
+    const matchesBrand = !brand || it.brand === brand;
+    const matchesThick = !thickness || it.thickness === thickness;
+    return matchesQ && matchesBrand && matchesThick;
+  });
+  renderGrid(filtered);
+}
+
+(async function init(){
+  const data = await loadData();
+  const brandSel = document.getElementById('brand');
+  uniq(data.map(d => d.brand).filter(Boolean)).forEach(b => {
+    const o = document.createElement('option'); o.value = b; o.textContent = b; brandSel.appendChild(o);
+  });
+  const thickSel = document.getElementById('thickness');
+  uniq(data.map(d => d.thickness).filter(Boolean)).forEach(t => {
+    const o = document.createElement('option'); o.value = t; o.textContent = t; thickSel.appendChild(o);
+  });
+  document.getElementById('q').addEventListener('input', () => applyFilters(data));
+  brandSel.addEventListener('change', () => applyFilters(data));
+  thickSel.addEventListener('change', () => applyFilters(data));
+  renderGrid(data);
+})();
+</script>
+</body>
+</html>
